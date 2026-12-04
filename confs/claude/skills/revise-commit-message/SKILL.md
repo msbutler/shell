@@ -28,6 +28,9 @@ and say so in the report rather than asking.
 
 ## Shape
 
+Write for a reviewer who is familiar with the system: they should be able to
+read the message quickly and understand what the PR is trying to do and why.
+
 ```
 <area>: <what the commit does, imperative, short>
 
@@ -38,9 +41,11 @@ This patch <what changes, at the level of behavior and design>.
 <trailers>
 ```
 
-- First paragraph: the prior behavior and its deficiency. This is the
-  motivation, so name the concrete problem (a bug, a missing capability, a
-  cost), not just "this was not ideal".
+- First paragraph: the prior behavior and its deficiency, in one or two
+  sentences, at the level someone running or using the system would notice (a
+  leaked record that blocks GC, a failing job, a missing feature). Explain the
+  mechanism only if the fix makes no sense without it. Otherwise it belongs in
+  a code comment, where it stays next to the code.
 - Second paragraph: what the patch does to address it, described as behavior
   or design. One paragraph is usually enough.
 - A commit with no prior deficiency (a pure addition, a mechanical rename) can
@@ -67,6 +72,8 @@ match (`gh pr edit --body-file`), so the two never drift.
   approaches, "also fixed a typo".
 - Filler and hedging. Keep the body to what a reader needs to judge the
   change.
+- A body over roughly 10 lines, not counting trailers. If it is longer, check
+  whether it explains mechanism a code comment already covers.
 
 Keep a low-level detail only when it is surprising or a reader would otherwise
 misread the change, such as a subtle invariant or a deliberate non-obvious
