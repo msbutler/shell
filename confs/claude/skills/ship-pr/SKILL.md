@@ -1,11 +1,11 @@
 ---
 name: ship-pr
-description: Implement a change, open it as a draft PR (or take an existing PR), polish it, then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci). Use when the user asks to ship a change or a PR, or names an await level.
+description: Implement a change, open it as a draft PR (or take an existing PR), polish it, then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci, merge-trivial). Use when the user asks to ship a change or a PR, or names an await level.
 ---
 
 # Ship PR
 
-Usage: `/ship-pr [await=draft|big-fixup|green-ci] [polish=skip] <what to build | PR>`
+Usage: `/ship-pr [await=draft|big-fixup|green-ci|merge-trivial] [polish=skip] <what to build | PR>`
 
 Given an existing PR (a number, link, or "this PR") instead of something to
 build, check out its branch (stop and ask if the tree is dirty or another
@@ -19,13 +19,18 @@ PR's content is already settled and only CI needs watching, such as a
 backport.
 
 `await` decides how far to go before handing back to the user. It defaults to
-`draft`. Accept close spellings (`big fixup`, `green ci`, `fixup`, `green`).
+`draft`. Accept close spellings (`big fixup`, `green ci`, `fixup`, `green`, `merge`,
+`merge trivial`).
 
 | await       | after polish                           | design-level CI failure | ping when                         |
 |-------------|----------------------------------------|-------------------------|-----------------------------------|
 | `draft`     | stop                                   | n/a                     | the polished draft is up          |
 | `big-fixup` | watch CI, fix small failures, rebase   | stop and ask            | a design call is needed, or green |
 | `green-ci`  | watch CI, fix anything, rebase         | fix it                  | CI is green, or truly stuck       |
+| `merge-trivial` | mark ready, watch CI and stress, merge | stop and ask        | merged, or blocked                |
+
+`merge-trivial` is only for trivial test-only changes and backports. See
+[Merging trivial PRs](#merging-trivial-prs).
 
 ## Pinging
 
@@ -50,8 +55,9 @@ Invoking this skill authorizes, for the new branch and its PR only:
 - rebasing the branch onto its base to resolve merge conflicts;
 - re-running failed CI jobs (`gh run rerun <run-id> --failed`).
 
-It does not authorize marking the PR ready for review, merging, enabling
-auto-merge, replying to or resolving reviewer comments, or touching other
+With `await=merge-trivial` on an eligible PR, it also authorizes marking
+the PR ready for review and adding it to the merge queue. Otherwise it does
+not authorize marking the PR ready for review, merging, enabling auto-merge, replying to or resolving reviewer comments, or touching other
 branches. Review comments that arrive while watching are listed in the next
 ping, not acted on.
 
@@ -71,7 +77,8 @@ ping, not acted on.
    session). Review fixes are polish's job: take its result as is, and do
    not act on the non-blocking findings it leaves unfixed.
 
-4. **Hand off or watch.** With `await=draft`, ping now with polish's report
+4. **Hand off or watch.** With `await=merge-trivial`, go to
+   [Merging trivial PRs](#merging-trivial-prs). With `await=draft`, ping now with polish's report
    (condensed), or just the PR link if polish was skipped, and stop. Otherwise go to [Watching CI](#watching-ci), which
    is the main job of this skill.
 
@@ -149,6 +156,37 @@ jobs), plus mergeability against the base.
   re-run along the way, any review comments that came in, and, if the PR is
   a draft, the reminder that it still is. Turn the PR monitor off before
   ending.
+
+## Merging trivial PRs
+
+1. **Check eligibility.** The PR qualifies only if it is a backport (its base
+   is a `release-*` branch and it carries the `backport` label) of an
+   already-merged change, or its diff touches only tests: `_test.go` files
+   and `testdata/`. Check the diff yourself, not just the title or labels.
+   A test-only change that also edits a test helper used by non-test code
+   does not qualify. If it does not qualify, say so and continue as
+   `green-ci`, without marking it ready or merging.
+
+2. **Mark it ready.** `gh pr ready <pr>`.
+
+3. **Watch CI** as in [Watching CI](#watching-ci), with `green-ci`'s rules
+   for straightforward and unrelated failures, except that a failure needing
+   a design change means the PR is not trivial: ping and stop, as
+   `big-fixup` does. Merge only once every required check is green, and so
+   are the stress jobs (`maybe_stress` and `maybe_stressrace` in cockroach's
+   extended CI), even where they are not required. A stress failure on a
+   test this PR adds or changes is this PR's fault, never a flake to rerun.
+
+4. **Check approval.** `gh pr view <pr> --json reviewDecision`. If the PR
+   still needs an approving review, ping saying CI and stress are green and
+   it is waiting on a review, then stop. Do not request reviewers. Test-only
+   backports are usually approved by `blathers-crl` on their own.
+
+5. **Merge.** `gh pr merge <pr>` adds it to the merge queue. Do not pass
+   `--admin` or otherwise bypass the queue or branch protection. Watch the
+   merge-queue run: if it fails, handle it like a CI failure (an unrelated
+   flake may be re-queued once); if the PR merges, ping with the PR link and
+   the merge commit.
 
 ## Limits
 
