@@ -75,7 +75,8 @@
       "WebFetch(domain:cdn.jsdelivr.net)",
       "WebFetch(domain:unpkg.com)",
       "WebFetch(domain:registry.yarnpkg.com)",
-      "Edit(/Users/butler/go/src/github.com/cockroachdb/**)"
+      "Edit(/Users/butler/go/src/github.com/cockroachdb/**)",
+      "mcp__ccd_pr__set_monitor"
     ],
     "ask": [
       "Bash(rm -rf:*)",
