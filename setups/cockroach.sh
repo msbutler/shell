@@ -165,9 +165,14 @@ function bazel_prune() {
   if [[ "$1" == "-n" ]]; then dry_run=1; shift; fi
   (( $# )) || set -- master
 
-  local root="$HOME/.cache/bazel/_bazel_$USER"
-  [[ "$(uname)" == "Darwin" ]] && root="/private/var/tmp/_bazel_$USER"
-  [[ -d "$root" ]] || { echo "no bazel output root at $root"; return 1; }
+  # Bazel 9 moved the macOS default from /private/var/tmp to ~/Library/Caches,
+  # so check every place an output root may live.
+  local -a roots
+  roots=("$HOME/.cache/bazel/_bazel_$USER")
+  [[ "$(uname)" == "Darwin" ]] &&
+    roots=("$HOME/Library/Caches/bazel/_bazel_$USER" "/private/var/tmp/_bazel_$USER")
+  roots=(${^roots}(N/))
+  (( ${#roots} )) || { echo "no bazel output root found"; return 1; }
 
   local ws
   local -a keep
@@ -180,14 +185,14 @@ function bazel_prune() {
   # Each output base's README names the workspace it was built from.
   local d note
   local -a doomed
-  for d in "$root"/*(/); do
+  for d in ${^roots}/*(/); do
     [[ "${d:t}" == (install|cache) ]] && continue
     ws="$(sed -n 's/^WORKSPACE: //p' "$d/README" 2>/dev/null)"
     (( ${keep[(Ie)$ws]} )) && continue
     doomed+=("$d")
     note="${ws:-(no workspace)}"
     [[ -n "$ws" && ! -d "$ws" ]] && note="$note (checkout deleted)"
-    printf '%6s  %s  %s\n' "$(du -sh "$d" 2>/dev/null | cut -f1)" "${d:t}" "$note"
+    printf '%6s  %s  %s\n' "$(du -sh "$d" 2>/dev/null | cut -f1)" "${d/#$HOME/~}" "$note"
   done
 
   (( ${#doomed} )) || { echo "nothing to delete"; return 0; }
@@ -201,7 +206,7 @@ function bazel_prune() {
     pid="$(cat "$d/server/server.pid.txt" 2>/dev/null)"
     [[ -n "$pid" ]] && kill "$pid" 2>/dev/null && sleep 1
     # Bazel makes much of its output read-only, which stops a plain rm -rf.
-    chmod -R u+w "$d" && rm -rf "$d" && echo "deleted ${d:t}"
+    chmod -R u+w "$d" && rm -rf "$d" && echo "deleted ${d/#$HOME/~}"
   done
-  df -h "$root" | tail -1 | awk '{print $4 " free"}'
+  df -h "${roots[1]}" | tail -1 | awk '{print $4 " free"}'
 }
