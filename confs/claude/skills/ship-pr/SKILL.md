@@ -5,13 +5,18 @@ description: Implement a change, open it as a draft PR (or take an existing PR),
 
 # Ship PR
 
-Usage: `/ship-pr [await=draft|big-fixup|green-ci] <what to build | PR>`
+Usage: `/ship-pr [await=draft|big-fixup|green-ci] [polish=skip] <what to build | PR>`
 
 Given an existing PR (a number, link, or "this PR") instead of something to
 build, check out its branch (stop and ask if the tree is dirty or another
 session is writing to the checkout), make any changes the request asks for
 as commits on that branch, and start at step 3. Steps 1 and 2 are already
 done, and the PR may not be a draft.
+
+`polish=skip` (also `no-polish`, `skip polish`) skips every `/polish-pr`
+run: step 3, and the one before a `green-ci` design repush. Use it when the
+PR's content is already settled and only CI needs watching, such as a
+backport.
 
 `await` decides how far to go before handing back to the user. It defaults to
 `draft`. Accept close spellings (`big fixup`, `green ci`, `fixup`, `green`).
@@ -62,12 +67,12 @@ ping, not acted on.
    `/revise-commit-message` shape, push, and open the PR with
    `gh pr create --draft --assignee @me`.
 
-3. **Polish.** Run `/polish-pr` on the PR in this session (not a separate
+3. **Polish.** Skip this step with `polish=skip`. Otherwise run `/polish-pr` on the PR in this session (not a separate
    session). Review fixes are polish's job: take its result as is, and do
    not act on the non-blocking findings it leaves unfixed.
 
 4. **Hand off or watch.** With `await=draft`, ping now with polish's report
-   (condensed) and stop. Otherwise go to [Watching CI](#watching-ci), which
+   (condensed), or just the PR link if polish was skipped, and stop. Otherwise go to [Watching CI](#watching-ci), which
    is the main job of this skill.
 
 ## Watching CI
@@ -122,7 +127,8 @@ jobs), plus mergeability against the base.
     options you see, then stop. With `green-ci`, make the change and commit
     it locally without pushing, then run `/polish-pr` on the PR; its push
     is the repush (local commits ahead of the remote branch are expected
-    here, not a reason for polish to stop). Note the change in the final
+    here, not a reason for polish to stop). With `polish=skip`, push it
+    with `git push --force-with-lease` instead. Note the change in the final
     ping.
   - *Unrelated* (a known flake, a test this PR does not touch failing
     nondeterministically, infra: runner lost, network, timeouts in setup):
