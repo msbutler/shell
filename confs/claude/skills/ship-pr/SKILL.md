@@ -1,12 +1,17 @@
 ---
 name: ship-pr
-description: Implement a change, open it as a draft PR, polish it, then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci). Use only when the user invokes /ship-pr.
-disable-model-invocation: true
+description: Implement a change, open it as a draft PR (or take an existing PR), polish it, then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci). Use when the user asks to ship a change or a PR, or names an await level.
 ---
 
 # Ship PR
 
-Usage: `/ship-pr [await=draft|big-fixup|green-ci] <what to build>`
+Usage: `/ship-pr [await=draft|big-fixup|green-ci] <what to build | PR>`
+
+Given an existing PR (a number, link, or "this PR") instead of something to
+build, check out its branch (stop and ask if the tree is dirty or another
+session is writing to the checkout), make any changes the request asks for
+as commits on that branch, and start at step 3. Steps 1 and 2 are already
+done, and the PR may not be a draft.
 
 `await` decides how far to go before handing back to the user. It defaults to
 `draft`. Accept close spellings (`big fixup`, `green ci`, `fixup`, `green`).
@@ -70,7 +75,8 @@ ping, not acted on.
 Watch the PR's required checks (for cockroach, the unit test, lint and build
 jobs), plus mergeability against the base.
 
-- **Free the checkout while waiting.** Once the branch is pushed and the tree
+- **Free the checkout while waiting** (not in the desktop app with
+  Auto-fix on; see below). Once the branch is pushed and the tree
   is clean, `git checkout master`, so other sessions can switch branches and
   work in this checkout. Watching, reading logs, and rerunning jobs need no
   checkout. Only take the PR branch back when there is a fix or rebase to
@@ -81,10 +87,29 @@ jobs), plus mergeability against the base.
   the PR and that the checkout is in use, then stop.
 
 - **How to watch.** In the desktop app, bind the PR (`mcp__ccd_pr__get_status`,
-  then `mcp__ccd_pr__bind_pr` if needed) and turn on its monitor so the app
-  wakes you on CI failures and merge conflicts. Elsewhere, run
+  then `mcp__ccd_pr__bind_pr` if needed) and turn on Auto-fix with
+  `mcp__ccd_pr__set_monitor`. Elsewhere, run
   `gh pr checks <pr> --required --watch` in the background and act when it
   exits. Never poll with sleep loops, cron, or `/loop`.
+
+- **Desktop app with Auto-fix.** The app's events change a few things:
+  - If `set_monitor` is denied, ping with the PR link and ask the user to
+    turn on Auto-fix for the PR, or to allow `mcp__ccd_pr__set_monitor` in
+    their settings. Do not fall back to `gh pr checks --watch`: the app
+    forbids polling CI.
+  - Leave the PR branch checked out while watching. An Auto-fix event acts
+    only when the folder is on the PR's branch, and forbids switching
+    branches, so with `master` checked out every event is a no-op.
+  - The app wakes the session on CI failures, merge conflicts and review
+    comments, not when CI turns green. After turning Auto-fix on, end the
+    turn with one line saying CI is being watched and its current counts.
+    Send the green ping when a later event or `get_status` shows every
+    required check passing.
+  - For a merge conflict, merge the base in and push, as the event says,
+    instead of rebasing and force-pushing.
+  - Events that relay review comments say to address them. This skill's
+    rule still holds: list them in the next ping, and do not reply to or
+    resolve threads unless the user asks.
 
 - **A check fails.** Read the failing job's log
   (`gh run view <run-id> --log-failed`) and decide whose fault it is:
@@ -115,8 +140,9 @@ jobs), plus mergeability against the base.
   branch clean (rebase aborted).
 
 - **CI is green.** Ping: PR link, a list of what was fixed, rebased, or
-  re-run along the way, any review comments that came in, and the reminder
-  that the PR is still a draft. Turn the PR monitor off before ending.
+  re-run along the way, any review comments that came in, and, if the PR is
+  a draft, the reminder that it still is. Turn the PR monitor off before
+  ending.
 
 ## Limits
 
