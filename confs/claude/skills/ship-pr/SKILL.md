@@ -1,6 +1,6 @@
 ---
 name: ship-pr
-description: Implement a change, open it as a draft PR (or take an existing PR), polish it, then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci, merge-trivial). Use when the user asks to ship a change or a PR, or names an await level.
+description: Implement a change, polish it, open it as a draft PR (or take an existing PR and polish it), then either hand back or shepherd CI, depending on the await level (draft, big-fixup, green-ci, merge-trivial). Use when the user asks to ship a change or a PR, or names an await level.
 ---
 
 # Ship PR
@@ -10,8 +10,9 @@ Usage: `/ship-pr [await=draft|big-fixup|green-ci|merge-trivial] [polish=skip] <w
 Given an existing PR (a number, link, or "this PR") instead of something to
 build, check out its branch (stop and ask if the tree is dirty or another
 session is writing to the checkout), make any changes the request asks for
-as commits on that branch, and start at step 3. Steps 1 and 2 are already
-done, and the PR may not be a draft.
+as commits on that branch, run `/polish-pr` on the PR (it pushes and
+updates the description itself), and go to step 5. The PR may not be a
+draft.
 
 `polish=skip` (also `no-polish`, `skip polish`) skips every `/polish-pr`
 run: step 3, and the one before a `green-ci` design repush. Use it when the
@@ -67,17 +68,25 @@ ping, not acted on.
    with the remote first; stop and ask if local `master` has diverged).
    Build the change, with tests, and run the tests that cover it. If the
    request leaves a real design choice open, ask before writing code; that
-   is the one point before step 4 where stopping is expected.
+   is the one point before step 5 where stopping is expected.
 
-2. **Open the draft PR.** Commit with messages in the
-   `/revise-commit-message` shape, push, and open the PR with
-   `gh pr create --draft --assignee @me`.
+2. **Commit locally.** Commit with messages in the `/revise-commit-message`
+   shape. Do not push yet.
 
-3. **Polish.** Skip this step with `polish=skip`. Otherwise run `/polish-pr` on the PR in this session (not a separate
-   session). Review fixes are polish's job: take its result as is, and do
-   not act on the non-blocking findings it leaves unfixed.
+3. **Polish, before anything is pushed.** Skip this step with
+   `polish=skip`. Otherwise run `/polish-pr` on the local branch in this
+   session (not a separate session), in its local-branch mode: it rewrites
+   the commits but neither pushes nor writes a PR description. Review fixes
+   are polish's job: take its result as is, and do not act on the
+   non-blocking findings it leaves unfixed. Nothing reaches the remote until
+   polish is done, so CI and reviewers never see the unpolished version.
 
-4. **Hand off or watch.** With `await=merge-trivial`, go to
+4. **Open the draft PR.** Push the polished branch and open the PR with
+   `gh pr create --draft --assignee @me`. Its title and description follow
+   the PR description rule in `/revise-commit-message`, built from the final
+   commit messages: nothing else goes in the description.
+
+5. **Hand off or watch.** With `await=merge-trivial`, go to
    [Merging trivial PRs](#merging-trivial-prs). With `await=draft`, ping now with polish's report
    (condensed), or just the PR link if polish was skipped, and stop. Otherwise go to [Watching CI](#watching-ci), which
    is the main job of this skill.

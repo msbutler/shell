@@ -1,6 +1,6 @@
 ---
 name: polish-pr
-description: Polish a drafted PR unattended - revise its commit messages and docstrings, run a code review, validate the findings, fold fixes for the real blocking ones into the right commits, force-push, and report back. Use when asked to polish a PR, or to run the post-draft review pass in a separate session.
+description: Polish a drafted PR, or a local branch before it is pushed, unattended - revise its commit messages and docstrings, run a code review, validate the findings, fold fixes for the real blocking ones into the right commits, force-push, and report back. Use when asked to polish a PR, or to run the post-draft review pass in a separate session.
 ---
 
 # Polish PR
@@ -19,6 +19,14 @@ The separate session works in the same checkout on the PR branch, not a
 worktree. While it runs, the session that started it must not write to that
 checkout or switch branches.
 
+## Local-branch mode
+
+`/ship-pr` runs this skill on a local branch before it is pushed, so that
+nothing unpolished reaches the remote. In that mode there is no PR yet: the
+branch's base is `master` (or whatever the caller names), step 1 skips
+`gh pr view`, and step 8 neither pushes nor writes a PR description; the
+caller does both once polish reports. Everything else is the same.
+
 ## Standing permissions
 
 Invoking this skill authorizes, for the PR's branch only:
@@ -31,9 +39,10 @@ auto-merge, touching other branches, or replying to reviewers.
 
 ## Steps
 
-1. **Set up.** Identify the PR, its branch, and its base (`gh pr view`). Check
-   out the branch; stop and report if the tree is dirty or the branch is not
-   the PR's head. Create a safety branch at the current tip
+1. **Set up.** Identify the PR, its branch, and its base (`gh pr view`; in
+   local-branch mode, the branch and base the caller names). Check out the
+   branch; stop and report if the tree is dirty or the branch is not the
+   PR's head. Create a safety branch at the current tip
    (`polish-pr-backup/<branch>`).
 
 2. **Revise commit messages.** Run `/revise-commit-message` on every commit
@@ -76,7 +85,8 @@ auto-merge, touching other branches, or replying to reviewers.
    fixes and docstring edits. If a fix changed what a commit does, update
    that commit's message to match.
 
-8. **Push.** `git push --force-with-lease` to the PR branch. If the lease
+8. **Push.** Skip this step in local-branch mode.
+   `git push --force-with-lease` to the PR branch. If the lease
    fails, someone else pushed: do not retry, report it. Then rewrite the PR
    description from the final commit messages, following the PR description
    rule in `/revise-commit-message`.
